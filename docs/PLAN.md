@@ -1227,6 +1227,11 @@ Its category merging, status UI and notes will be reused, and the branch deleted
 - **TestFlight (Nov 25, 2026):** prepared, not yet uploaded. `CloudEnvironment` moves a device's sync from
   development to production when a TestFlight build replaces a development one (keeping its data, re-uploading it,
   matching by name). The Mac's development profile has no `get-task-allow`, so the push entitlement decides. Added
-  `ITSAppUsesNonExemptEncryption` = NO and privacy manifests for the app and widgets. Still to do: the App Store
-  Connect app record, then archive and upload.
+  `ITSAppUsesNonExemptEncryption` = NO and privacy manifests for the app and widgets. Build 1.0 (1) was uploaded
+  for iOS and the Mac.
+  - **Build 1 crashed at launch on the Mac** (Nov 29, 2026). Reading a deleted record's `syncID` from its history
+    tombstone used `\.syncID` in a generic function, a protocol key path, which a Release build keeps distinct from
+    the model's own; SwiftData asserted. Debug builds and every test passed. Fixed by naming each model's key
+    paths; the unit tests now also pass in Release (`-configuration Release ENABLE_TESTABILITY=YES`), where the
+    sharing tests reproduced the crash first.
 - **A book per widget**: widgets and complications show the current book. Choosing a book per widget (another picker, like the account and budget ones) was left for later in Phase 11.

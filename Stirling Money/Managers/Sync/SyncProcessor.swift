@@ -244,13 +244,28 @@ final class SyncProcessor {
     }
 
     /// The `syncID` and system fields kept in a deleted model's tombstone.
+    ///
+    /// Each model's key paths are named on the model itself. In a generic function, `\.syncID` on `T` is the
+    /// protocol's key path, which an optimized (Release) build keeps distinct from the model's stored property:
+    /// SwiftData can't find it in the tombstone and stops the app ("Couldn't find \Account.<computed …>"). Debug
+    /// builds happened to match, so only TestFlight builds crashed.
     private static func tombstoneValues(_ delete: any HistoryDelete) -> (syncID: String?, fields: Data?)? {
-        func values<T: CloudRecordMapped>(_: T.Type) -> (String?, Data?)? {
-            guard let delete = delete as? DefaultHistoryDelete<T> else { return nil }
-            return (delete.tombstone[\.syncID] as? String, delete.tombstone[\.ckSystemFields] as? Data)
+        switch delete {
+        case let delete as DefaultHistoryDelete<Account>:
+            (delete.tombstone[\Account.syncID] as? String, delete.tombstone[\Account.ckSystemFields] as? Data)
+        case let delete as DefaultHistoryDelete<AccountTransaction>:
+            (delete.tombstone[\AccountTransaction.syncID] as? String, delete.tombstone[\AccountTransaction.ckSystemFields] as? Data)
+        case let delete as DefaultHistoryDelete<Category>:
+            (delete.tombstone[\Category.syncID] as? String, delete.tombstone[\Category.ckSystemFields] as? Data)
+        case let delete as DefaultHistoryDelete<Budget>:
+            (delete.tombstone[\Budget.syncID] as? String, delete.tombstone[\Budget.ckSystemFields] as? Data)
+        case let delete as DefaultHistoryDelete<Goal>:
+            (delete.tombstone[\Goal.syncID] as? String, delete.tombstone[\Goal.ckSystemFields] as? Data)
+        case let delete as DefaultHistoryDelete<RecurringTransaction>:
+            (delete.tombstone[\RecurringTransaction.syncID] as? String, delete.tombstone[\RecurringTransaction.ckSystemFields] as? Data)
+        default:
+            nil
         }
-        return values(Account.self) ?? values(AccountTransaction.self) ?? values(Category.self)
-            ?? values(Budget.self) ?? values(Goal.self) ?? values(RecurringTransaction.self)
     }
 
     // MARK: - Records the engine sends

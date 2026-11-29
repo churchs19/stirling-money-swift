@@ -192,6 +192,8 @@ Prefer MCP tools over raw shell commands for ALL build operations:
 - Don't wrap a whole screen in a `TimelineView` to refresh it: it kept the Watch app from going idle and UI tests crawled. Move a
   date on when the app becomes active instead (`WatchStore.showToday()`).
 - **Watch UI tests** launch the Watch app with `-UseSampleData` (`WidgetSnapshot.sample`, no WatchConnectivity).
+- **Before uploading to TestFlight**, also run the unit tests in Release (`test_sim` with extra arguments
+  `-configuration Release ENABLE_TESTABILITY=YES`): some bugs only appear in optimized builds.
 
 XcodeBuildMCP only drives iOS simulators. For the Watch targets and their tests, and for Mac builds, use `xcodebuild` with a
 watchOS simulator or `platform=macOS` destination (`-allowProvisioningUpdates` lets automatic signing create the Watch and Mac
@@ -229,6 +231,9 @@ Structured data means fewer tokens consumed and better error diagnosis.
   and filter every `@Query` and fetch with `Model.inBook(book)`. The current book's `syncID` is in settings
   (`Books.currentKey`); screens get the book in their initializer. Every model has a `syncID` (`preserveValueOnDeletion`).
 - Insert a model into the context before setting its relationships.
+- Give SwiftData key paths on the concrete model (`\Account.syncID`), never through a protocol in generic code
+  (`\T.syncID` where `T: CloudRecordMapped`): an optimized build keeps the protocol's key path distinct from the
+  stored property, and SwiftData stops the app ("Couldn't find \Account.<computed …>"). Debug builds don't show it.
 
 ## Rules
 
