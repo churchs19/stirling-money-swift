@@ -111,11 +111,17 @@ final class SyncProcessor {
 
     /// The user's own books and records that have never been sent (no system fields), for the end of a device's
     /// first sync: what came from iCloud is already there.
-    func unsentChanges() throws -> [Change] {
+    ///
+    /// - Parameter includingSharedBooks: also records made here in books others shared that this user can edit.
+    ///   At launch and on Sync Now this resends records the server refused (such as a field the production schema
+    ///   lacked): a refusal drops them from the engine's queue, and nothing else would send them again.
+    func unsentChanges(includingSharedBooks: Bool = false) throws -> [Change] {
         var changes: [Change] = []
-        for book in try context.fetch(FetchDescriptor<Book>()) where book.zoneOwnerName == nil {
+        for book in try context.fetch(FetchDescriptor<Book>())
+            where book.zoneOwnerName == nil || (includingSharedBooks && book.canEdit)
+        {
             let zoneID = book.zoneID
-            if book.ckSystemFields == nil {
+            if book.zoneOwnerName == nil, book.ckSystemFields == nil {
                 changes.append(.saveZone(zoneID))
                 changes.append(.saveRecord(CKRecord.ID(recordName: book.syncID, zoneID: zoneID)))
             }

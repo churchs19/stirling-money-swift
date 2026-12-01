@@ -133,6 +133,7 @@ final class SyncCoordinator {
             isFirstRunUploadPending = true
         } else {
             enqueueLocalChanges()
+            resendUnsent()
         }
         observer = NotificationCenter.default.addObserver(
             forName: ModelContext.didSave, object: processor.context, queue: .main
@@ -182,6 +183,22 @@ final class SyncCoordinator {
             try processor.pruneHistory()
         } catch {
             log.error("Couldn't read local changes: \(error.localizedDescription, privacy: .public)")
+        }
+        saveState()
+    }
+
+    /// Queues again every record that has never been saved to iCloud. The server refusing a save (a field the
+    /// production schema lacks, say) takes it out of the engine's queue; this sends it once the cause is fixed.
+    /// Not before the first download, which decides what this device uploads (`finishFirstRun`).
+    private func resendUnsent() {
+        guard !isFirstRunUploadPending else { return }
+        do {
+            let changes = try processor.unsentChanges(includingSharedBooks: true)
+            if enqueue(changes) {
+                log.notice("Queued \(changes.count, privacy: .public) changes never saved to iCloud")
+            }
+        } catch {
+            log.error("Couldn't find unsent changes: \(error.localizedDescription, privacy: .public)")
         }
         saveState()
     }
@@ -483,7 +500,7 @@ final class SyncCoordinator {
         }
         if apply, !records.isEmpty || !deletions.isEmpty {
             log.notice("Check of \(zoneID.zoneName, privacy: .public): \(records.count, privacy: .public) records, \(deletions.count, privacy: .public) deletions")
-            if enqueue(try processor.applyFetched(records, deletions: deletions)) {
+            if try enqueue(processor.applyFetched(records, deletions: deletions)) {
                 requestSend()
             }
         }
@@ -578,6 +595,7 @@ final class SyncCoordinator {
         status.isSyncing = true
         defer { status.isSyncing = false }
         refreshAccountStatus()
+        resendUnsent()
         do {
             for engine in engines {
                 try await engine.sendChanges()
@@ -673,7 +691,7 @@ final class SyncCoordinator {
             if removed > 0 {
                 log.notice("Removed \(removed, privacy: .public) empty books made before the first sync")
             }
-            return enqueue(try processor.unsentChanges())
+            return try enqueue(processor.unsentChanges())
         } catch {
             log.error("Couldn't finish the first sync: \(error.localizedDescription, privacy: .public)")
             return false

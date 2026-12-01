@@ -218,6 +218,55 @@ struct AccountAndMergeTests {
         #expect(try device.processor.unsentChanges().contains(.saveZone(mine.zoneID)))
     }
 
+    // MARK: Refused saves
+
+    @Test func aRecordTheServerRefusedIsSentAgain() throws {
+        let server = FakeServer()
+        let mac = try Device()
+        let book = Book(name: "Home")
+        mac.context.insert(book)
+        let checking = Account(name: "Checking")
+        mac.context.insert(checking)
+        checking.book = book
+        try mac.context.save()
+        try mac.send(to: server)
+
+        // Production refused the save (a field missing from its schema): the engine drops it from its queue.
+        let rent = Ledger.addTransaction(.withdrawal, amount: 900, to: checking, payee: "Rent", in: mac.context)
+        try mac.context.save()
+        let rentID = CKRecord.ID(recordName: rent.syncID, zoneID: book.zoneID)
+        #expect(try mac.processor.localChanges() == [.saveRecord(rentID)])
+        let refused = try #require(try mac.processor.record(for: rentID))
+        #expect(try mac.processor.didFail(refused, error: CKError(.invalidArguments)).isEmpty)
+
+        // Once the schema is fixed, launch or Sync Now queues it again.
+        #expect(try mac.processor.unsentChanges(includingSharedBooks: true) == [.saveRecord(rentID)])
+        mac.queue([.saveRecord(rentID)])
+        try mac.send(to: server)
+        #expect(server.records[rentID] != nil)
+        #expect(try mac.processor.unsentChanges(includingSharedBooks: true).isEmpty)
+    }
+
+    @Test func recordsMadeInAnEditableSharedBookAreResentButNotItsZone() throws {
+        let device = try Device()
+        let ownersZone = CKRecordZone.ID(zoneName: Book.zonePrefix + "household", ownerName: "_owner")
+        try device.processor.applyFetched([CKShare(recordZoneID: ownersZone)], deletions: [])
+        let book = try #require(try device.context.fetch(FetchDescriptor<Book>()).first)
+        let wallet = Account(name: "Wallet")
+        device.context.insert(wallet)
+        wallet.book = book
+        try device.context.save()
+        _ = try device.processor.localChanges()
+
+        #expect(try device.processor.unsentChanges().isEmpty, "a first sync uploads only the user's own books")
+        #expect(try device.processor.unsentChanges(includingSharedBooks: true)
+            == [.saveRecord(CKRecord.ID(recordName: wallet.syncID, zoneID: ownersZone))])
+
+        book.canEdit = false
+        try device.context.save()
+        #expect(try device.processor.unsentChanges(includingSharedBooks: true).isEmpty, "CloudKit would refuse them")
+    }
+
     // MARK: Account changes
 
     @Test func signingOutRemovesOnlyBooksOthersShared() throws {
