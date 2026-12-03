@@ -12,6 +12,8 @@ struct AccountRegisterView: View {
     @State private var isAddingTransaction = false
     @State private var editingTransaction: AccountTransaction?
     @State private var recurringForm: RecurringForm?
+    /// The recurring transactions start folded away each time the account is opened.
+    @State private var isUpcomingExpanded = false
 
     /// Which recurring form is open.
     enum RecurringForm: Identifiable {
@@ -61,13 +63,17 @@ struct AccountRegisterView: View {
             }
 
             if searchText.isEmpty, !upcoming.isEmpty {
-                Section("Upcoming") {
-                    ForEach(upcoming) { rule in
-                        RecurringRow(rule: rule, account: account)
-                            .accessibilityIdentifier("recurring.\(rule.displayPayee(in: account))")
-                            .recurringRowActions(rule, context: modelContext, canEdit: canEdit) {
-                                recurringForm = .edit(rule)
-                            }
+                let rules = upcoming
+                Section {
+                    upcomingToggle(rules)
+                    if isUpcomingExpanded {
+                        ForEach(rules) { rule in
+                            RecurringRow(rule: rule, account: account)
+                                .accessibilityIdentifier("recurring.\(rule.displayPayee(in: account))")
+                                .recurringRowActions(rule, context: modelContext, canEdit: canEdit) {
+                                    recurringForm = .edit(rule)
+                                }
+                        }
                     }
                 }
             }
@@ -181,6 +187,46 @@ struct AccountRegisterView: View {
                 RecurringFormView(draft: RecurringDraft(from: transaction), madeFrom: transaction)
             }
         }
+        // Show a recurring transaction just added here, instead of folding it away out of sight.
+        .onChange(of: upcoming.count) { old, new in
+            if new > old {
+                withAnimation { isUpcomingExpanded = true }
+            }
+        }
+    }
+
+    /// The first row of the Upcoming section: how many recurring transactions there are and the next one due.
+    /// Tapping it shows or hides the rest.
+    private func upcomingToggle(_ rules: [RecurringTransaction]) -> some View {
+        let next = rules.first { !$0.hasEnded() && $0.problem == nil }
+        return Button {
+            withAnimation { isUpcomingExpanded.toggle() }
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Upcoming (\(rules.count))")
+                        .font(.headline)
+                    if let next {
+                        let date = next.nextDate.formatted(.dateTime.month(.abbreviated).day())
+                        Text("Next: \(next.displayPayee(in: account)), \(date)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(isUpcomingExpanded ? 90 : 0))
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(isUpcomingExpanded ? Text("Expanded") : Text("Collapsed"))
+        .accessibilityHint(isUpcomingExpanded ? Text("Hides recurring transactions") : Text("Shows recurring transactions"))
+        .accessibilityIdentifier("upcomingToggle")
     }
 
     /// "Edit Recurring…" for a transaction a rule added, otherwise "Make Recurring…".

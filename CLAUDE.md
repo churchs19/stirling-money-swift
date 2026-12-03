@@ -47,7 +47,7 @@ Stirling Money/
 │   ├── SettingsView.swift         # Sort, accent color, app lock, iCloud (status, Sync Now, the choice after an Apple ID change), export, rate; a sheet from the Accounts ⋯ menu, a Settings window (⌘,) on the Mac
 │   ├── LockView.swift             # Covers the app while locked
 │   ├── AccountsView.swift         # Accounts as tiles or a list (toolbar toggle), total, sort, delete
-│   ├── AccountRegisterView.swift  # One account's transactions, balances, search
+│   ├── AccountRegisterView.swift  # One account's transactions, balances, search; recurring ones in an Upcoming section that starts collapsed
 │   ├── NewAccountView.swift       # Add account sheet
 │   ├── EditAccountView.swift      # Edit account sheet (@Bindable)
 │   ├── TransactionFormView.swift  # Add/edit transaction sheet for every kind

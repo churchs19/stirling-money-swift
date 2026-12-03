@@ -229,6 +229,9 @@ final class Stirling_MoneyUITests: XCTestCase {
         let secondRent = try XCTUnwrap(calendar.date(byAdding: .month, value: 1, to: firstRent))
 
         openAccount("Checking")
+        // The recurring transactions start collapsed.
+        XCTAssertFalse(element("recurring.Landlord").exists)
+        waitFor(element("upcomingToggle")).tap()
         expectLabel(of: "recurring.Landlord", toContain: "Next \(shortDate(firstRent))")
         waitFor(element("recurring.Landlord")).swipeRight()
         waitFor(app.buttons["Skip Next"]).tap()
